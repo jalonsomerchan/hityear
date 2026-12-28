@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HitYear — Adivina el Año</title>
+  <script src="analytics.js"></script>
   <script src="data/themes.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -250,6 +251,7 @@
         </div>
         <h1 class="text-5xl font-black gradient-text tracking-tight">HitYear</h1>
         <p class="text-gray-500 mt-2 text-sm">¿Sabes en qué año se publicó?</p>
+        <p class="text-gray-500 mt-2 text-xs">Analítica de uso: AlonApi contabiliza aperturas y acciones de juego, navegador y tipo de dispositivo de forma agregada. No utiliza cookies de analítica ni guarda IP, User-Agent completo ni identificadores personales. Respeta las preferencias DNT y GPC.</p>
       </div>
 
       <div class="glass rounded-2xl p-6 space-y-4">
@@ -1140,6 +1142,7 @@
       updateState(r.state);
     }
 
+    let analyticsOnlineStart = 0;
     async function updateState(newState) {
       if (!newState) return;
       gs = newState;
@@ -1149,6 +1152,17 @@
       }
       const changed = phase !== lastPhase || round !== lastRound;
       if (changed) {
+        if (phase === "playing" && round === 1 && lastPhase === "lobby") {
+          analyticsOnlineStart = Date.now();
+          window.AlonAnalytics?.track("game_start", {mode:"normal"});
+          window.AlonAnalytics?.track("mode_online", {mode:"normal"});
+        }
+        if (analyticsOnlineStart && phase === "round_end") window.AlonAnalytics?.track("round_complete",{mode:"normal"});
+        if (analyticsOnlineStart && phase === "game_end") {
+          window.AlonAnalytics?.track("game_end",{mode:"normal",duration_ms:Date.now()-analyticsOnlineStart,score:gs.totalScores?.[me.id]});
+          analyticsOnlineStart=0;
+        }
+        if(phase === "lobby") analyticsOnlineStart=0;
         lastPhase = phase; lastRound = round; roundEndQueued = false;
         // Keep hash in sync with game phase
         if (room && Router.roomCode() !== room.code) Router.replace('/room/' + room.code);

@@ -287,6 +287,7 @@
         $('solo-start').addEventListener('click', startSoloGame);
     }
 
+    let analyticsStart = 0;
     async function startSoloGame() {
         const settings = {
             themeId: $('solo-theme')?.value || 'all',
@@ -303,10 +304,14 @@
             $('daily-content').innerHTML = '<div class="text-center py-10 text-red-300">No hay canciones disponibles para esta categoría.</div>';
             return;
         }
+        analyticsStart = Date.now();
+        window.AlonAnalytics?.track("game_start",{mode:"normal"});
+        window.AlonAnalytics?.track("mode_solo",{mode:"normal"});
         renderQuestion();
     }
 
     async function startDailyChallenge() {
+        analyticsStart=0;
         injectStyles();
         ensureGameScreen();
         setHeader('daily');
@@ -333,6 +338,9 @@
             return;
         }
 
+        analyticsStart = Date.now();
+        window.AlonAnalytics?.track("game_start",{mode:"daily"});
+        window.AlonAnalytics?.track("mode_daily",{mode:"daily"});
         renderQuestion();
     }
 
@@ -496,6 +504,7 @@
             points,
         };
         state.answers.push(answer);
+        if (analyticsStart) window.AlonAnalytics?.track("round_complete",{mode:state.mode === "daily" ? "daily":"normal"});
         stopAudio();
 
         if (guess === Number(song.year)) {
@@ -535,6 +544,12 @@
 
     function finishGame() {
         const score = state.answers.reduce((total, answer) => total + answer.points, 0);
+        if (analyticsStart) {
+            const fields={mode:state.mode === "daily" ? "daily":"normal",score,duration_ms:Date.now()-analyticsStart};
+            window.AlonAnalytics?.track("game_end",fields);
+            if (state.mode==="daily") window.AlonAnalytics?.track("challenge_complete",fields);
+            analyticsStart=0;
+        }
         const exact = state.answers.filter((answer) => answer.diff === 0).length;
         const result = {
             date: state.date,
